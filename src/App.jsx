@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import {
   BookOpen,
   Calendar,
@@ -28,12 +29,12 @@ const highlights = [
 ];
 
 const categories = [
-  { name: "Современная проза", count: "1 280 книг" },
-  { name: "Научпоп", count: "860 книг" },
-  { name: "Детская литература", count: "540 книг" },
-  { name: "Классика", count: "1 110 книг" },
-  { name: "Бизнес и маркетинг", count: "420 книг" },
-  { name: "Комиксы и графика", count: "390 книг" },
+  { name: "Современная проза", count: "1 280 книг", tag: "Проза" },
+  { name: "Научпоп", count: "860 книг", tag: "Наука" },
+  { name: "Детская литература", count: "540 книг", tag: "Дети" },
+  { name: "Классика", count: "1 110 книг", tag: "Классика" },
+  { name: "Бизнес и маркетинг", count: "420 книг", tag: "Бизнес" },
+  { name: "Комиксы и графика", count: "390 книг", tag: "Комиксы" },
 ];
 
 const featuredBooks = [
@@ -41,16 +42,19 @@ const featuredBooks = [
     title: "Город среди облаков",
     author: "Айлин Рахимова",
     tag: "Новинка недели",
+    category: "Проза",
   },
   {
     title: "Технологии для жизни",
     author: "Дамир Кенжебеков",
     tag: "Популярное",
+    category: "Наука",
   },
   {
     title: "Маленькая лаборатория",
     author: "Алексей Мартынов",
     tag: "Детям",
+    category: "Дети",
   },
 ];
 
@@ -59,16 +63,19 @@ const events = [
     time: "10:00",
     title: "Утренняя читательская сессия",
     description: "Тихий час, совместное чтение, плейлист от кураторов.",
+    tag: "Комьюнити",
   },
   {
     time: "14:00",
     title: "Лекция «Будущее библиотек»",
     description: "Онлайн-встреча с архитекторами цифровых фондов.",
+    tag: "Лекции",
   },
   {
     time: "18:30",
     title: "Клуб любителей фантастики",
     description: "Обсуждаем «Марсианские хроники» и новые релизы.",
+    tag: "Клубы",
   },
 ];
 
@@ -86,6 +93,86 @@ const testimonials = [
 ];
 
 export default function App() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeCategory, setActiveCategory] = useState("Все");
+  const [savedBooks, setSavedBooks] = useState([]);
+  const [activity, setActivity] = useState([
+    "Добро пожаловать! Выберите книгу или событие.",
+  ]);
+
+  const normalizedQuery = searchTerm.trim().toLowerCase();
+  const filteredBooks = useMemo(() => {
+    return featuredBooks.filter((book) => {
+      const matchesQuery =
+        book.title.toLowerCase().includes(normalizedQuery) ||
+        book.author.toLowerCase().includes(normalizedQuery) ||
+        book.tag.toLowerCase().includes(normalizedQuery);
+      const matchesCategory =
+        activeCategory === "Все" || book.category === activeCategory;
+      return matchesQuery && matchesCategory;
+    });
+  }, [normalizedQuery, activeCategory]);
+
+  const filteredCategories = useMemo(() => {
+    return categories.filter((category) => {
+      if (activeCategory !== "Все" && category.tag !== activeCategory) {
+        return false;
+      }
+      if (!normalizedQuery) {
+        return true;
+      }
+      return category.name.toLowerCase().includes(normalizedQuery);
+    });
+  }, [normalizedQuery, activeCategory]);
+
+  const filteredEvents = useMemo(() => {
+    return events.filter((event) => {
+      if (!normalizedQuery) {
+        return true;
+      }
+      return (
+        event.title.toLowerCase().includes(normalizedQuery) ||
+        event.description.toLowerCase().includes(normalizedQuery) ||
+        event.tag.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [normalizedQuery]);
+
+  const pushActivity = (message) => {
+    setActivity((prev) => [message, ...prev].slice(0, 5));
+  };
+
+  const handleAction = (message) => {
+    pushActivity(message);
+  };
+
+  const handleSaveBook = (book) => {
+    setSavedBooks((prev) => {
+      if (prev.some((item) => item.title === book.title)) {
+        pushActivity(`Книга уже в сохранённых: ${book.title}.`);
+        return prev;
+      }
+      pushActivity(`Добавили в полку: ${book.title}.`);
+      return [...prev, book];
+    });
+  };
+
+  const handleRemoveBook = (title) => {
+    setSavedBooks((prev) => prev.filter((item) => item.title !== title));
+    pushActivity(`Удалили из полки: ${title}.`);
+  };
+
+  const handleCategoryClick = (category) => {
+    setActiveCategory(category);
+    pushActivity(`Фильтр по категории: ${category}.`);
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setActiveCategory("Все");
+    pushActivity("Фильтры сброшены.");
+  };
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-white/10 bg-slate-950/80 backdrop-blur">
@@ -111,7 +198,10 @@ export default function App() {
             <a className="transition hover:text-white" href="#membership">
               Подписка
             </a>
-            <button className="rounded-full border border-emerald-400/40 px-5 py-2 text-emerald-200 transition hover:border-emerald-300 hover:text-white">
+            <button
+              className="rounded-full border border-emerald-400/40 px-5 py-2 text-emerald-200 transition hover:border-emerald-300 hover:text-white"
+              onClick={() => handleAction("Открыли форму входа.")}
+            >
               Войти
             </button>
           </nav>
@@ -136,12 +226,23 @@ export default function App() {
                 комьюнити читателей.
               </p>
               <div className="flex flex-wrap items-center gap-3">
-                <button className="rounded-full bg-emerald-400 px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-emerald-300">
+                <button
+                  className="rounded-full bg-emerald-400 px-6 py-3 text-sm font-semibold text-slate-900 transition hover:bg-emerald-300"
+                  onClick={() => handleAction("Открыли полный каталог книг.")}
+                >
                   Открыть каталог
                 </button>
-                <button className="rounded-full border border-white/20 px-6 py-3 text-sm text-white transition hover:border-white/40">
+                <button
+                  className="rounded-full border border-white/20 px-6 py-3 text-sm text-white transition hover:border-white/40"
+                  onClick={() => handleAction("Запустили демо-тур по библиотеке.")}
+                >
                   Посмотреть демо
                 </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                <span>Фильтр: {activeCategory}</span>
+                <span>Сохранено книг: {savedBooks.length}</span>
+                <span>Найдено книг: {filteredBooks.length}</span>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
                 {highlights.map((item) => (
@@ -169,11 +270,19 @@ export default function App() {
                   <input
                     className="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400"
                     placeholder="Найдите книгу, автора или тему"
+                    value={searchTerm}
+                    onChange={(event) => setSearchTerm(event.target.value)}
                     type="text"
                   />
+                  <button
+                    className="rounded-full border border-white/20 px-3 py-1 text-[11px] text-white transition hover:border-emerald-300"
+                    onClick={() => handleAction("Поиск обновлён.")}
+                  >
+                    Найти
+                  </button>
                 </div>
                 <div className="mt-6 space-y-3">
-                  {featuredBooks.map((book) => (
+                  {filteredBooks.map((book) => (
                     <div
                       key={book.title}
                       className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3"
@@ -182,11 +291,24 @@ export default function App() {
                         <p className="text-sm font-semibold">{book.title}</p>
                         <p className="text-xs text-slate-400">{book.author}</p>
                       </div>
-                      <span className="rounded-full border border-emerald-400/30 px-3 py-1 text-[11px] text-emerald-200">
-                        {book.tag}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full border border-emerald-400/30 px-3 py-1 text-[11px] text-emerald-200">
+                          {book.tag}
+                        </span>
+                        <button
+                          className="rounded-full border border-white/20 px-3 py-1 text-[11px] text-white transition hover:border-emerald-300"
+                          onClick={() => handleSaveBook(book)}
+                        >
+                          В полку
+                        </button>
+                      </div>
                     </div>
                   ))}
+                  {filteredBooks.length === 0 && (
+                    <p className="text-sm text-slate-400">
+                      По вашему запросу ничего не найдено.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -232,19 +354,46 @@ export default function App() {
                 Соберите персональную полку
               </h2>
             </div>
-            <button className="rounded-full border border-white/20 px-5 py-2 text-sm text-white transition hover:border-emerald-300">
+            <button
+              className="rounded-full border border-white/20 px-5 py-2 text-sm text-white transition hover:border-emerald-300"
+              onClick={() => handleAction("Открыли полный каталог категорий.")}
+            >
               Смотреть весь каталог
             </button>
           </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {categories.map((category) => (
-              <div
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            {["Все", "Проза", "Наука", "Дети", "Классика", "Бизнес", "Комиксы"].map(
+              (tag) => (
+                <button
+                  key={tag}
+                  className={`rounded-full border px-4 py-2 text-xs transition ${
+                    activeCategory === tag
+                      ? "border-emerald-300 bg-emerald-300/10 text-emerald-200"
+                      : "border-white/20 text-white hover:border-emerald-300"
+                  }`}
+                  onClick={() => handleCategoryClick(tag)}
+                >
+                  {tag}
+                </button>
+              )
+            )}
+            <button
+              className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-emerald-300"
+              onClick={handleResetFilters}
+            >
+              Сбросить фильтры
+            </button>
+          </div>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {filteredCategories.map((category) => (
+              <button
                 key={category.name}
-                className="rounded-3xl border border-white/10 bg-white/5 p-5 transition hover:border-emerald-300/70"
+                className="rounded-3xl border border-white/10 bg-white/5 p-5 text-left transition hover:border-emerald-300/70"
+                onClick={() => handleCategoryClick(category.tag)}
               >
                 <p className="text-lg font-semibold">{category.name}</p>
                 <p className="mt-2 text-sm text-slate-400">{category.count}</p>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -304,15 +453,19 @@ export default function App() {
                 Программы и встречи для читателей
               </h2>
             </div>
-            <button className="rounded-full border border-white/20 px-5 py-2 text-sm text-white transition hover:border-emerald-300">
+            <button
+              className="rounded-full border border-white/20 px-5 py-2 text-sm text-white transition hover:border-emerald-300"
+              onClick={() => handleAction("Открыли календарь встреч.")}
+            >
               Календарь встреч
             </button>
           </div>
           <div className="mt-8 grid gap-4 lg:grid-cols-3">
-            {events.map((event) => (
-              <div
+            {filteredEvents.map((event) => (
+              <button
                 key={event.title}
-                className="rounded-3xl border border-white/10 bg-white/5 p-5"
+                className="rounded-3xl border border-white/10 bg-white/5 p-5 text-left transition hover:border-emerald-300/70"
+                onClick={() => handleAction(`Записались на событие: ${event.title}.`)}
               >
                 <div className="flex items-center gap-2 text-sm text-emerald-200">
                   <Calendar className="h-4 w-4" />
@@ -320,8 +473,13 @@ export default function App() {
                 </div>
                 <p className="mt-3 text-lg font-semibold">{event.title}</p>
                 <p className="mt-2 text-sm text-slate-400">{event.description}</p>
-              </div>
+              </button>
             ))}
+            {filteredEvents.length === 0 && (
+              <p className="text-sm text-slate-400">
+                События по вашему запросу не найдены.
+              </p>
+            )}
           </div>
         </section>
 
@@ -342,7 +500,10 @@ export default function App() {
                 <span className="text-4xl font-semibold">1 290 ₸</span>
                 <span className="text-sm text-slate-400">/ месяц</span>
               </div>
-              <button className="mt-6 w-full rounded-full bg-emerald-400 py-3 text-sm font-semibold text-slate-900 transition hover:bg-emerald-300">
+              <button
+                className="mt-6 w-full rounded-full bg-emerald-400 py-3 text-sm font-semibold text-slate-900 transition hover:bg-emerald-300"
+                onClick={() => handleAction("Тариф «Читатель+» добавлен в корзину.")}
+              >
                 Подключить тариф
               </button>
             </div>
@@ -364,9 +525,69 @@ export default function App() {
                   Подключим доступ для групп, настроим подборки и аналитические
                   отчёты для педагогов.
                 </p>
-                <button className="mt-4 rounded-full border border-white/20 px-5 py-2 text-sm text-white transition hover:border-emerald-300">
+                <button
+                  className="mt-4 rounded-full border border-white/20 px-5 py-2 text-sm text-white transition hover:border-emerald-300"
+                  onClick={() =>
+                    handleAction("Запрос на школьное демо отправлен.")
+                  }
+                >
                   Запросить демо
                 </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section className="mx-auto w-full max-w-6xl px-6 pb-16">
+          <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="rounded-[32px] border border-white/10 bg-white/5 p-6">
+              <div className="flex items-center justify-between">
+                <p className="text-lg font-semibold">Ваши сохранённые книги</p>
+                <button
+                  className="rounded-full border border-white/20 px-4 py-2 text-xs text-white transition hover:border-emerald-300"
+                  onClick={() => handleAction("Открыли подборку сохранённых книг.")}
+                >
+                  Открыть полку
+                </button>
+              </div>
+              <div className="mt-4 space-y-3">
+                {savedBooks.length === 0 && (
+                  <p className="text-sm text-slate-400">
+                    Пока пусто. Добавьте книгу из блока поиска.
+                  </p>
+                )}
+                {savedBooks.map((book) => (
+                  <div
+                    key={book.title}
+                    className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold">{book.title}</p>
+                      <p className="text-xs text-slate-400">{book.author}</p>
+                    </div>
+                    <button
+                      className="rounded-full border border-white/20 px-3 py-1 text-[11px] text-white transition hover:border-rose-300"
+                      onClick={() => handleRemoveBook(book.title)}
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="rounded-[32px] border border-white/10 bg-slate-950/60 p-6">
+              <p className="text-lg font-semibold">Лента действий</p>
+              <p className="mt-2 text-sm text-slate-400">
+                Показываем последние действия в интерфейсе.
+              </p>
+              <div className="mt-4 space-y-3">
+                {activity.map((item, index) => (
+                  <div
+                    key={`${item}-${index}`}
+                    className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200"
+                  >
+                    {item}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
